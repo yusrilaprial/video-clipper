@@ -964,7 +964,7 @@
     if (!ck.configured) { box.className = 'cstatus'; box.innerHTML = icon('info') + '<div><b>Belum ada cookies</b><small>Video tertentu dan IP server yang dicurigai bot memerlukannya.</small></div>'; }
     else {
       var bits = [SRC[ck.source] || ''];
-      if (ck.uploaded && ck.updated) bits[0] = 'diunggah ' + ago(ck.updated * 1000);
+      if (ck.uploaded && ck.updated) bits[0] = 'diunggah ' + fmtDate(ck.updated);
       if (ck.youtube) bits.push(ck.youtube + ' cookie YouTube');
       if (ck.uploaded) bits.push(ck.login ? 'login terdeteksi' : 'tanpa cookie login');
       if (ck.expires) bits.push('login berlaku sampai ' + fmtDate(ck.expires));
