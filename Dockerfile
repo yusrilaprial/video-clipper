@@ -26,7 +26,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core \
-       curl ca-certificates tini \
+       curl ca-certificates tini unzip \
     && if [ "$INSTALL_CJK_FONTS" = "true" ]; then apt-get install -y --no-install-recommends fonts-noto-cjk; fi \
     && rm -rf /var/lib/apt/lists/*
 
