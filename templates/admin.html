@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="csrf-token" content="{{ csrf }}">
+<title>Admin · Video Clipper</title>
+<script>try { var t = localStorage.getItem('clipper.theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+<style>
+  :root { --bg:#0b0d12; --card:#161a22; --card2:#1b2030; --border:rgba(255,255,255,.08); --fg:#eef0f6; --mut:#9aa3b8; --field:#10131a; --field-b:#2a2f3a;
+          --acc:#4f8cff; --acc2:#7b61ff; --err:#ff6b6b; --err-bg:rgba(255,107,107,.1); --ok:#3ecf8e; --ok-bg:rgba(62,207,142,.1); --warn:#e0a030; --warn-bg:rgba(224,160,48,.1); --hover:rgba(255,255,255,.05); }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg:#eef2fb; --card:#fff; --card2:#f4f7fe; --border:rgba(20,30,60,.09); --fg:#151a2b; --mut:#5d6783; --field:#fff; --field-b:#ccd4e6;
+          --err:#d33a3a; --err-bg:rgba(211,58,58,.08); --ok:#16905c; --ok-bg:rgba(22,144,92,.09); --warn:#a96f00; --warn-bg:rgba(169,111,0,.09); --hover:rgba(20,30,60,.05); } }
+  :root[data-theme="light"] { --bg:#eef2fb; --card:#fff; --card2:#f4f7fe; --border:rgba(20,30,60,.09); --fg:#151a2b; --mut:#5d6783; --field:#fff; --field-b:#ccd4e6;
+          --err:#d33a3a; --err-bg:rgba(211,58,58,.08); --ok:#16905c; --ok-bg:rgba(22,144,92,.09); --warn:#a96f00; --warn-bg:rgba(169,111,0,.09); --hover:rgba(20,30,60,.05); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; color:var(--fg); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg);
+         background-image:radial-gradient(900px 500px at 8% -5%, rgba(79,140,255,.14), transparent 60%); background-attachment:fixed; padding-bottom:40px; }
+  [hidden] { display:none !important; }
+  .bar { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--border); background:var(--bg); background:color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter:blur(12px); }
+  .bar h1 { margin:0; font-size:1.05rem; margin-right:auto; display:flex; align-items:center; gap:10px; }
+  .logo { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:#fff; background:linear-gradient(135deg,var(--acc),var(--acc2)); }
+  .logo svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  a.btn, button.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:0 14px; border-radius:11px; border:1px solid var(--border); background:var(--card); color:var(--fg); font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; text-decoration:none; }
+  a.btn:hover, button.btn:hover { background:var(--hover); } button.btn:disabled { opacity:.5; cursor:wait; }
+  .btn.pri { background:linear-gradient(135deg,var(--acc),var(--acc2)); border:0; color:#fff; }
+  .btn.sm { min-height:34px; padding:0 11px; font-size:.8rem; } .btn.danger { color:var(--err); border-color:rgba(255,107,107,.4); } .btn.armed { background:var(--err); color:#fff; border-color:var(--err); }
+  .btn:focus-visible { outline:3px solid rgba(79,140,255,.5); outline-offset:2px; }
+  main { max-width:1100px; margin:0 auto; padding:18px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow:0 12px 36px rgba(0,0,0,.18); min-width:0; }
+  .card h2 { margin:0 0 14px; font-size:1rem; display:flex; align-items:center; gap:10px; } .card h2 small { margin-left:auto; color:var(--mut); font-weight:500; font-size:.8rem; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
+  .stat { padding:14px; border-radius:13px; background:var(--card2); border:1px solid var(--border); } .stat b { display:block; font-size:1.5rem; line-height:1.2; } .stat span { color:var(--mut); font-size:.8rem; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.72rem; font-weight:700; letter-spacing:.03em; background:var(--card2); color:var(--mut); border:1px solid var(--border); }
+  .badge.admin { background:rgba(123,97,255,.15); color:var(--acc2); border-color:transparent; } .badge.active { background:var(--ok-bg); color:var(--ok); border-color:transparent; }
+  .badge.pending { background:var(--warn-bg); color:var(--warn); border-color:transparent; } .badge.disabled { background:var(--err-bg); color:var(--err); border-color:transparent; }
+  .users { display:grid; gap:10px; }
+  .urow { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 14px; border-radius:13px; background:var(--card2); border:1px solid var(--border); }
+  .uname { font-weight:650; overflow-wrap:anywhere; } .umeta { color:var(--mut); font-size:.8rem; margin-top:2px; display:flex; flex-wrap:wrap; gap:4px 12px; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+  @media (max-width:760px) { .urow { grid-template-columns:1fr; } .acts { justify-content:flex-start; } main { padding:12px; } }
+  .temp { margin-top:10px; padding:12px 14px; border-radius:12px; background:var(--warn-bg); border:1px solid rgba(224,160,48,.4); color:var(--fg); font-size:.88rem; }
+  .temp code { display:inline-block; margin:4px 8px 4px 0; padding:4px 9px; border-radius:8px; background:var(--field); font-size:.95rem; user-select:all; overflow-wrap:anywhere; }
+  .msg { margin-top:10px; font-size:.88rem; color:var(--mut); min-height:1.2em; } .msg.err { color:var(--err); } .msg.ok { color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:.82rem; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--mut); font-weight:600; } td.t { white-space:nowrap; color:var(--mut); } td { overflow-wrap:anywhere; } .scroll { overflow-x:auto; max-height:420px; overflow-y:auto; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px 18px; font-size:.86rem; } .kv div { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed var(--border); } .kv span { color:var(--mut); }
+  .toast { position:fixed; left:50%; bottom:24px; z-index:60; transform:translate(-50%,20px); opacity:0; pointer-events:none; padding:11px 16px; border-radius:12px; font-weight:600; font-size:.88rem; background:var(--card2); border:1px solid var(--border); box-shadow:0 12px 36px rgba(0,0,0,.35); transition:all .25s; }
+  .toast.show { opacity:1; transform:translate(-50%,0); } .toast.err { color:var(--err); border-color:rgba(255,107,107,.5); }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1><span class="logo"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg></span>Admin</h1>
+  <a class="btn" href="/">Kembali ke aplikasi</a>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="hs"><h2 id="hs">Ringkasan <small id="sNote"></small></h2><div class="stats" id="stats"></div></section>
+
+  <section class="card" aria-labelledby="hu"><h2 id="hu">Pengguna <small id="uNote"></small></h2>
+    <div class="users" id="users"></div><div id="tempBox"></div><div class="msg" id="uMsg" aria-live="polite"></div></section>
+
+  <section class="card" aria-labelledby="hp"><h2 id="hp">Pemeliharaan &amp; pengaturan</h2>
+    <div class="kv" id="settings"></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px">
+      <button type="button" class="btn pri" id="btnClean">Jalankan pembersihan sekarang</button>
+      <a class="btn" href="/#cookies">Kelola cookies YouTube</a>
+    </div>
+    <div class="msg" id="cleanMsg" aria-live="polite"></div></section>
+
+  <section class="card" aria-labelledby="ha"><h2 id="ha">Log audit <small>100 kejadian terakhir</small></h2>
+    <div class="scroll"><table><thead><tr><th>Waktu</th><th>Pelaku</th><th>Kejadian</th><th>Detail</th></tr></thead><tbody id="audit"></tbody></table></div></section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var CSRF = document.querySelector('meta[name="csrf-token"]').content;
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var when = function (ts) { return ts ? new Date(ts * 1000).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'; };
+  var tt; function toast(m, err) { var t = $('toast'); t.textContent = m; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(function () { t.className = 'toast'; }, 3000); }
+  function api(url, method, body) {
+    var o = { method: method || 'GET', headers: { 'X-CSRF-Token': CSRF } };
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch(url, o).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); });
+  }
+  var LABEL = { approve: 'Setujui', enable: 'Aktifkan', disable: 'Nonaktifkan', 'make-admin': 'Jadikan admin', 'remove-admin': 'Cabut admin', 'reset-password': 'Reset sandi', 'delete': 'Hapus akun' };
+  var DANGER = { disable: 1, 'reset-password': 1, 'delete': 1, 'remove-admin': 1 };
+  var ME = null;
+
+  function loadStats() {
+    api('/api/admin/stats').then(function (r) {
+      if (!r.ok) return; var s = r.d, st = s.settings;
+      var cards = [[s.users.total, 'pengguna'], [s.users.pending, 'menunggu persetujuan'], [s.jobs_24h, 'klip 24 jam'], [s.jobs_active, 'sedang berjalan'],
+                   [s.files, 'berkas tersimpan'], [s.storage_mb + ' MB', 'penyimpanan'], [s.sessions, 'sesi aktif'], [s.db_kb + ' KB', 'database']];
+      $('stats').innerHTML = cards.map(function (c) { return '<div class="stat"><b>' + esc(c[0]) + '</b><span>' + esc(c[1]) + '</span></div>'; }).join('');
+      var rows = [['Pendaftaran', st.registration], ['Wajib login', st.require_login ? 'ya' : 'tidak (tamu boleh)'], ['Kuota tamu / hari', st.quota_anon || 'tanpa batas'],
+                  ['Kuota akun / hari', st.quota_user || 'tanpa batas'], ['Simpan hasil tamu', st.retention_anon_h + ' jam'], ['Simpan hasil akun', st.retention_user_h + ' jam'],
+                  ['Pembersihan', st.internal_cleanup ? 'thread internal (10 mnt)' : 'cron / manage.py cleanup'], ['Cookies YouTube', { upload: 'diunggah lewat web', file: 'file server', browser: 'browser server' }[st.cookies] || 'belum ada'],
+                  ['Berkas milik tamu', s.guests_files]];
+      $('settings').innerHTML = rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('');
+    });
+  }
+  function loadUsers() {
+    api('/api/admin/users').then(function (r) {
+      if (!r.ok) return; ME = r.d.me; $('uNote').textContent = r.d.users.length + ' akun';
+      $('users').innerHTML = r.d.users.map(function (u) {
+        var acts = [];
+        if (u.status === 'pending') acts.push('approve');
+        if (u.status === 'disabled') acts.push('enable');
+        if (u.status === 'active' && u.id !== ME) acts.push('disable');
+        acts.push(u.role === 'admin' ? (u.id !== ME ? 'remove-admin' : null) : 'make-admin', 'reset-password', u.id !== ME ? 'delete' : null);
+        return '<div class="urow" data-id="' + u.id + '"><div><div class="uname">' + esc(u.username) + (u.id === ME ? ' <span class="badge">Anda</span>' : '') + '</div>' +
+          '<div class="umeta"><span>dibuat ' + esc(when(u.created_at)) + '</span><span>login ' + esc(when(u.last_login_at)) + '</span></div></div>' +
+          '<div><span class="badge ' + esc(u.role) + '">' + esc(u.role) + '</span> <span class="badge ' + esc(u.status) + '">' + esc({ active: 'aktif', pending: 'menunggu', disabled: 'nonaktif' }[u.status]) + '</span>' +
+          '<div class="umeta"><span>' + u.files + ' berkas</span><span>' + u.jobs + ' klip</span></div></div>' +
+          '<div class="acts">' + acts.filter(Boolean).map(function (a) { return '<button type="button" class="btn sm' + (DANGER[a] ? ' danger' : '') + '" data-act="' + a + '">' + LABEL[a] + '</button>'; }).join('') + '</div></div>';
+      }).join('');
+    });
+  }
+  function loadAudit() {
+    api('/api/admin/audit').then(function (r) {
+      if (!r.ok) return;
+      $('audit').innerHTML = r.d.items.map(function (e) { return '<tr><td class="t">' + esc(when(e.ts)) + '</td><td>' + esc(e.actor || '-') + '</td><td>' + esc(e.event) + '</td><td>' + esc(e.detail || '') + '</td></tr>'; }).join('') || '<tr><td colspan="4">Belum ada kejadian.</td></tr>';
+    });
+  }
+  // konfirmasi dua langkah di tempat (bukan dialog bawaan browser): klik pertama mengaktifkan, klik kedua dalam 4 detik mengeksekusi
+  $('users').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]'); if (!b) return;
+    var act = b.getAttribute('data-act'), id = b.closest('.urow').getAttribute('data-id');
+    if (DANGER[act] && !b.classList.contains('armed')) {
+      b.classList.add('armed'); b.dataset.t = b.textContent; b.textContent = 'Klik lagi untuk memastikan';
+      setTimeout(function () { b.classList.remove('armed'); if (b.dataset.t) b.textContent = b.dataset.t; }, 4000); return;
+    }
+    b.disabled = true;
+    api('/api/admin/users/' + id + '/' + act, 'POST').then(function (r) {
+      var m = $('uMsg'); $('tempBox').innerHTML = '';
+      if (!r.ok) { m.className = 'msg err'; m.textContent = r.d.error || 'Gagal'; b.disabled = false; return; }
+      m.className = 'msg ok'; m.textContent = LABEL[act] + ': berhasil.'; toast(LABEL[act] + ' berhasil');
+      if (r.d.temp_password) $('tempBox').innerHTML = '<div class="temp"><b>Kata sandi sementara</b> (hanya tampil sekali, semua sesi pengguna ini sudah dikeluarkan):<br><code>' + esc(r.d.temp_password) + '</code> Sampaikan lewat jalur aman; minta pengguna menggantinya di menu Akun.</div>';
+      loadUsers(); loadStats(); loadAudit();
+    });
+  });
+  $('btnClean').addEventListener('click', function () {
+    var b = this; b.disabled = true; $('cleanMsg').className = 'msg'; $('cleanMsg').textContent = 'Membersihkan...';
+    api('/api/admin/cleanup', 'POST').then(function (r) {
+      b.disabled = false; var m = $('cleanMsg');
+      if (!r.ok) { m.className = 'msg err'; m.textContent = r.d.error || 'Gagal'; return; }
+      var d = r.d; m.className = 'msg ok';
+      m.textContent = 'Selesai: ' + d.expired_jobs + ' hasil kedaluwarsa, ' + d.failed_jobs + ' gagal, ' + d.orphans + ' berkas yatim dihapus; ' + d.sessions + ' sesi lama; ' + d.freed_mb + ' MB dibebaskan.';
+      loadStats(); loadAudit();
+    });
+  });
+  loadStats(); loadUsers(); loadAudit();
+})();
+</script>
+</body>
+</html>

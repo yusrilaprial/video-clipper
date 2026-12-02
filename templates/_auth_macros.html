@@ -1,0 +1,39 @@
+{% macro icon(name) -%}
+{%- if name == 'user' -%}<svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+{%- elif name == 'lock' -%}<svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+{%- else -%}<svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro field(id, label, ico, value='', placeholder='', autocomplete='off', invalid=False, autofocus=False, name=None, required=True) %}
+<div class="field">
+  <label class="lbl" for="{{ id }}">{{ label }}</label>
+  <div class="control{{ ' invalid' if invalid }}">
+    {{ icon(ico) }}
+    <input id="{{ id }}" name="{{ name or id }}" type="text" value="{{ value }}" placeholder="{{ placeholder }}" autocomplete="{{ autocomplete }}"
+           autocapitalize="off" autocorrect="off" spellcheck="false" {{ 'required' if required }} {{ 'autofocus' if autofocus }}>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro pwfield(id, label, placeholder, autocomplete, invalid=False, autofocus=False, minlen=None, caps=False) %}
+<div class="field">
+  <label class="lbl" for="{{ id }}">{{ label }}</label>
+  <div class="control{{ ' invalid' if invalid }}">
+    {{ icon('lock') }}
+    <input id="{{ id }}" name="{{ id }}" type="password" placeholder="{{ placeholder }}" autocomplete="{{ autocomplete }}" required
+           {{ 'autofocus' if autofocus }} {% if minlen %}data-min="{{ minlen }}"{% endif %}>
+    <button type="button" class="eye" data-for="{{ id }}" aria-pressed="false" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi">
+      <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m1 1 22 22"/></svg>
+    </button>
+  </div>
+  {% if caps %}<p class="hint" id="caps" role="status">Caps Lock sedang aktif</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro submit(label) %}
+<button type="submit" class="submit" id="btn" data-retry="{{ retry_after or 0 }}">
+  <span class="txt" id="btnTxt">{{ label }}</span><span class="spin" aria-hidden="true"></span>
+</button>
+{% endmacro %}

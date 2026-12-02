@@ -21,6 +21,7 @@ VALID_MODES = ("auto", "live", "vod")
 VALID_FITS = ("blur", "crop", "pad")
 VALID_SUBS = ("off", "auto", "youtube", "whisper")
 VALID_SUB_MODES = ("burn", "soft", "srt")
+VALID_REGISTRATION = ("open", "approval", "closed")
 X264_PRESETS = ("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow")
 
 
@@ -178,8 +179,22 @@ class Config:
     host: str
     port: int
     # deployment (web)
-    auth_user: Optional[str]
-    auth_password: Optional[str]
+    admin_user: Optional[str]
+    admin_password: Optional[str]
+    require_login: bool
+    registration: str
+    invite_code: Optional[str]
+    password_min_length: int
+    session_days: int
+    db_path: str
+    retention_anon_hours: float
+    retention_user_hours: float
+    quota_anon_daily: int
+    quota_user_daily: int
+    anon_max_clip_seconds: int
+    max_active_per_owner: int
+    audit_days: int
+    internal_cleanup: bool
     secret_key: Optional[str]
     cookie_secure: bool
     trust_proxy: bool
@@ -187,7 +202,6 @@ class Config:
     login_lock_seconds: int
     max_jobs: int
     max_clip_seconds: int
-    retention_hours: float
     allowed_domains: tuple
 
 
@@ -213,6 +227,10 @@ def _clients(raw: Optional[str]) -> tuple:
 
 def load() -> Config:
     e = _Env()
+    # CLIPPER_AUTH_USER/PASSWORD (versi lama: satu login bersama) kini menjadi akun admin
+    admin_user = e.str("ADMIN_USER") or e.str("AUTH_USER")
+    admin_password = e.str("ADMIN_PASSWORD") or e.str("AUTH_PASSWORD")
+    legacy_auth = bool(e.str("AUTH_USER")) and not e.str("ADMIN_USER")
     ffmpeg, ffprobe, ffloc = _resolve_ffmpeg(e.str("FFMPEG_PATH"), e.str("FFPROBE_PATH"))
 
     cookies_file = e.str("COOKIES_FILE")
@@ -259,8 +277,22 @@ def load() -> Config:
         audio_bitrate=bitrate,
         host=e.str("HOST", "127.0.0.1"),
         port=e.int("PORT", 5000, 1, 65535),
-        auth_user=e.str("AUTH_USER"),
-        auth_password=e.str("AUTH_PASSWORD"),
+        admin_user=admin_user,
+        admin_password=admin_password,
+        require_login=e.bool("REQUIRE_LOGIN", legacy_auth),
+        registration=e.choice("REGISTRATION", "open", VALID_REGISTRATION),
+        invite_code=e.str("INVITE_CODE"),
+        password_min_length=e.int("PASSWORD_MIN_LENGTH", 10, 8, 64),
+        session_days=e.int("SESSION_DAYS", 14, 1, 90),
+        db_path=str(Path(e.str("DB_PATH") or (Path(e.str("OUTPUT_DIR", "output")).expanduser().resolve().parent / "clipper.db")).expanduser()),
+        retention_anon_hours=e.float("RETENTION_ANON_HOURS", e.float("RETENTION_HOURS", 24.0, 0.0, 24 * 365), 0.1, 24 * 365),
+        retention_user_hours=e.float("RETENTION_USER_HOURS", 168.0, 0.1, 24 * 365),
+        quota_anon_daily=e.int("QUOTA_ANON_DAILY", 5, 0, 10000),
+        quota_user_daily=e.int("QUOTA_USER_DAILY", 30, 0, 10000),
+        anon_max_clip_seconds=e.int("ANON_MAX_CLIP_SECONDS", 300, 0, 86400),
+        max_active_per_owner=e.int("MAX_ACTIVE_PER_OWNER", 2, 1, 16),
+        audit_days=e.int("AUDIT_DAYS", 90, 1, 3650),
+        internal_cleanup=e.bool("INTERNAL_CLEANUP", True),
         secret_key=e.str("SECRET_KEY"),
         cookie_secure=e.bool("COOKIE_SECURE", False),
         trust_proxy=e.bool("TRUST_PROXY", False),
@@ -268,7 +300,6 @@ def load() -> Config:
         login_lock_seconds=e.int("LOGIN_LOCK_SECONDS", 300, 10, 86400),
         max_jobs=e.int("MAX_JOBS", 2, 1, 16),
         max_clip_seconds=e.int("MAX_CLIP_SECONDS", 0, 0, 86400),
-        retention_hours=e.float("RETENTION_HOURS", 0.0, 0.0, 24 * 365),
         allowed_domains=tuple(d.strip().lower().lstrip(".") for d in (e.str("ALLOWED_DOMAINS", "") or "").split(",") if d.strip()),
     )
 
@@ -279,8 +310,10 @@ def _validate(c: Config) -> Config:
         resolve_frame(c.frame)
     except ValueError as ex:
         raise ConfigError(f"{PREFIX}FRAME={c.frame!r} tidak valid: {ex}") from None
-    if bool(c.auth_user) != bool(c.auth_password):
-        raise ConfigError(f"{PREFIX}AUTH_USER dan {PREFIX}AUTH_PASSWORD harus diisi bersamaan")
+    if bool(c.admin_user) != bool(c.admin_password):
+        raise ConfigError(f"{PREFIX}ADMIN_USER dan {PREFIX}ADMIN_PASSWORD harus diisi bersamaan")
+    if c.require_login and c.registration == "closed" and not c.admin_user:
+        raise ConfigError(f"{PREFIX}REQUIRE_LOGIN=true dengan pendaftaran tertutup butuh {PREFIX}ADMIN_USER agar ada akun yang bisa masuk")
     return c
 
 
@@ -297,7 +330,7 @@ def reload() -> Config:
 def describe(c: Optional[Config] = None) -> dict:
     """Konfigurasi efektif untuk ditampilkan (password proxy disamarkan)."""
     d = asdict(c or get())
-    for k in ("auth_password", "secret_key"):
+    for k in ("admin_password", "secret_key", "invite_code"):
         if d.get(k):
             d[k] = "***"
     if d.get("proxy"):

@@ -1,4 +1,4 @@
-# Jalankan:  cp .env.example .env   (isi minimal CLIPPER_AUTH_USER / CLIPPER_AUTH_PASSWORD)
+# Jalankan:  cp .env.example .env   (isi CLIPPER_ADMIN_USER / CLIPPER_ADMIN_PASSWORD, sandi minimal 10 karakter)
 #            docker compose up -d --build
 # Butuh Docker Compose >= 2.24 (sintaks env_file dengan required: false).
 services:
@@ -21,17 +21,22 @@ services:
       # Nilai di bawah menimpa .env agar cocok dengan isi container
       CLIPPER_HOST: "0.0.0.0"
       CLIPPER_PORT: "5000"
-      CLIPPER_OUTPUT_DIR: /data/output
+      CLIPPER_OUTPUT_DIR: /data/output          # database SQLite ikut di /data/clipper.db, cookies di /data/cookies.txt
       CLIPPER_WHISPER_DIR: /data/models
-      CLIPPER_RETENTION_HOURS: "${CLIPPER_RETENTION_HOURS:-24}"
+      CLIPPER_INTERNAL_CLEANUP: "false"         # pembersihan dijalankan cron di dalam container (lihat docker/entrypoint.sh)
+      CLIPPER_CLEANUP_CRON: "${CLIPPER_CLEANUP_CRON:-*/15 * * * *}"
+      CLIPPER_BACKUP_CRON: "${CLIPPER_BACKUP_CRON-30 3 * * *}"
+      CLIPPER_BACKUP_KEEP: "${CLIPPER_BACKUP_KEEP:-7}"
       CLIPPER_MAX_JOBS: "${CLIPPER_MAX_JOBS:-2}"
       CLIPPER_MAX_CLIP_SECONDS: "${CLIPPER_MAX_CLIP_SECONDS:-1800}"
     volumes:
-      - clipper-data:/data          # hasil klip, model Whisper, dan cookies YouTube yang diunggah (/data/cookies.txt)
+      - clipper-data:/data          # hasil klip, database SQLite, backup, model Whisper, cookies YouTube
       # Alternatif folder biasa (izin: sudo chown -R 10001:10001 ./data):
       # - ./data:/data
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL                       # tidak butuh capability apa pun (port > 1024, user non-root)
     # mem_limit: 4g
     # cpus: 2
 

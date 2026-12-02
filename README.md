@@ -41,11 +41,17 @@ Cek hasil akhirnya dengan `python cli.py --show-config`.
 | `CLIPPER_SUBS` / `CLIPPER_SUB_LANG` / `CLIPPER_SUB_MODE` | `off` / `auto` / `burn` | Subtitle: sumber, bahasa, jenis |
 | `CLIPPER_SUB_SCALE` / `CLIPPER_SUB_FONT` | `1.0` / kosong | Ukuran teks subtitle dan nama font |
 | `CLIPPER_WHISPER_MODEL` / `_DEVICE` / `_COMPUTE` / `_DIR` | `base` / `auto` / `auto` / kosong | Pengaturan Whisper |
-| `CLIPPER_AUTH_USER` / `CLIPPER_AUTH_PASSWORD` | kosong | Login web UI (wajib di server) |
-| `CLIPPER_SECRET_KEY` / `CLIPPER_COOKIE_SECURE` / `CLIPPER_TRUST_PROXY` | kosong / `false` / `false` | Kunci sesi, cookie khusus HTTPS, IP asli di belakang proxy |
-| `CLIPPER_LOGIN_MAX_ATTEMPTS` / `CLIPPER_LOGIN_LOCK_SECONDS` | `5` / `300` | Batas gagal login sebelum IP dikunci sementara |
-| `CLIPPER_MAX_JOBS` / `CLIPPER_MAX_CLIP_SECONDS` / `CLIPPER_RETENTION_HOURS` | `2` / `0` / `0` | Batas render bersamaan, durasi klip, masa simpan hasil |
+| `CLIPPER_ADMIN_USER` / `CLIPPER_ADMIN_PASSWORD` | kosong | Akun admin pertama (dibuat sekali; versi lama `AUTH_USER/PASSWORD` otomatis menjadi admin) |
+| `CLIPPER_REGISTRATION` / `CLIPPER_INVITE_CODE` / `CLIPPER_REQUIRE_LOGIN` | `open` / kosong / `false` | Pendaftaran (`open`, `approval`, `closed`), kode undangan, wajib login (tanpa tamu) |
+| `CLIPPER_RETENTION_ANON_HOURS` / `CLIPPER_RETENTION_USER_HOURS` | `24` / `168` | Masa simpan hasil render tamu / akun (jam) |
+| `CLIPPER_QUOTA_ANON_DAILY` / `CLIPPER_QUOTA_USER_DAILY` | `5` / `30` | Klip per 24 jam untuk tamu / akun (0 = tanpa batas) |
+| `CLIPPER_ANON_MAX_CLIP_SECONDS` / `CLIPPER_MAX_ACTIVE_PER_OWNER` | `300` / `2` | Durasi maks. klip tamu; proses aktif bersamaan per pemilik |
+| `CLIPPER_PASSWORD_MIN_LENGTH` / `CLIPPER_SESSION_DAYS` / `CLIPPER_DB_PATH` | `10` / `14` / di samping output | Kebijakan sandi, masa "ingat saya", lokasi SQLite |
+| `CLIPPER_SECRET_KEY` / `CLIPPER_COOKIE_SECURE` / `CLIPPER_TRUST_PROXY` | acak / `false` / `false` | Kunci server, cookie khusus HTTPS, IP asli di belakang proxy |
+| `CLIPPER_LOGIN_MAX_ATTEMPTS` / `CLIPPER_LOGIN_LOCK_SECONDS` | `5` / `300` | Batas gagal login per nama pengguna + IP dalam satu jendela |
+| `CLIPPER_MAX_JOBS` / `CLIPPER_MAX_CLIP_SECONDS` / `CLIPPER_AUDIT_DAYS` | `2` / `0` / `90` | Render bersamaan, batas durasi global, masa simpan log audit |
 | `CLIPPER_ALLOWED_DOMAINS` | kosong | Daftar domain yang boleh diunduh (pisahkan koma) |
+| `CLIPPER_INTERNAL_CLEANUP` / `CLIPPER_CLEANUP_CRON` / `CLIPPER_BACKUP_CRON` | `true` / `*/15 * * * *` / `30 3 * * *` | Pembersihan internal; jadwal cron dan backup di Docker |
 | `CLIPPER_LIVE_WORKERS` | `4` | Unduhan segmen paralel (1-16) |
 | `CLIPPER_LIVE_MARGIN` | `1` | Segmen cadangan di tiap sisi rentang (0-5) |
 | `CLIPPER_LIVE_RETRIES` / `CLIPPER_HTTP_TIMEOUT` | `4` / `30` | Percobaan ulang per segmen / batas waktu HTTP (detik) |
@@ -103,7 +109,7 @@ aplikasi menampilkan penjelasan dan langkah perbaikan; pesan asli ada di "Detail
 
 Perbaikan, dari yang paling andal:
 1. **Unggah cookies** dari sesi YouTube yang sudah login: klik tombol **Cookies** di pojok kanan atas web UI, ikuti petunjuk di dialog,
-   lalu unggah `cookies.txt`. Video langsung dibaca ulang. (Butuh login web aktif, atau server hanya terbuka di localhost.)
+   lalu unggah `cookies.txt`. Video langsung dibaca ulang. (Khusus **admin**; pengguna biasa dan tamu tidak melihat tombolnya.)
    - Ekspor dari **jendela privat**: login ke YouTube, buka `youtube.com/robots.txt` di tab yang sama, ekspor cookies `youtube.com`
      (format Netscape, mis. ekstensi "Get cookies.txt LOCALLY"), lalu **tutup jendela privat**. Ini mencegah YouTube memutar ulang cookies tersebut.
    - **Pakai akun khusus**, bukan akun utama: YouTube dapat membatasi akun yang dipakai untuk unduhan otomatis.
@@ -156,39 +162,85 @@ python cli.py URL -s 1:30 -e 2:00 --subs auto --sub-mode srt                   #
 - Dengan subtitle aktif, pemotongan selalu presisi (`--fast` diabaikan) agar waktu subtitle sinkron.
 - Teks non-Latin (Arab, Mandarin, Jepang, Korea, dll.) butuh font yang sesuai di sistem (di Docker: build arg `INSTALL_CJK_FONTS=true`).
 
+## Akun, tamu, dan privasi data
+
+Tiga jenis identitas, dan setiap hasil render **dimiliki satu identitas** serta tidak bisa dibuka identitas lain
+(permintaan ke hasil milik orang lain dijawab 404, sama seperti hasil yang tidak ada):
+
+| | Tamu (tanpa login) | Akun terdaftar | Admin |
+|---|---|---|---|
+| Identitas | cookie acak per browser | nama pengguna + kata sandi | akun dengan peran admin |
+| Hasil render | dihapus otomatis setelah **24 jam** | disimpan **7 hari** | disimpan 7 hari |
+| Kuota harian | 5 klip (per browser **dan** per IP) | 30 klip | tanpa batas |
+| Durasi klip | maks. 5 menit | sesuai `MAX_CLIP_SECONDS` | tanpa batas |
+| Riwayat | hanya di browser itu | di semua perangkat | di semua perangkat |
+| Cookies YouTube, panel admin | tidak | tidak | **ya** |
+
+- **Daftar:** halaman `/register` (tanpa email). Pendaftaran bisa `open`, `approval` (admin menyetujui dulu), `closed`, atau memakai
+  kode undangan. Saat tamu mendaftar atau masuk, klip yang sudah dibuat di browser itu **otomatis pindah ke akunnya**.
+- **Admin pertama:** isi `CLIPPER_ADMIN_USER` dan `CLIPPER_ADMIN_PASSWORD` (dibuat sekali, tidak menimpa admin yang ada), atau
+  `python manage.py create-admin NAMA` (Docker: `docker compose exec clipper python manage.py create-admin NAMA`).
+  Lupa kata sandi: admin menekan **Reset sandi** di `/admin` (muncul sandi sementara sekali) atau `python manage.py reset-password NAMA`.
+- **Panel admin** (`/admin`, 404 untuk selain admin): statistik, setujui/nonaktifkan/hapus pengguna, jadikan admin, reset sandi,
+  jalankan pembersihan, dan log audit. Admin **tidak** bisa membuka isi hasil render pengguna.
+- **Akun saya:** ganti kata sandi (perangkat lain otomatis keluar), keluar dari semua perangkat, unduh data saya (JSON), dan hapus akun
+  beserta semua hasilnya secara permanen.
+- **Cookies YouTube** hanya dikelola admin. Pengguna biasa melihat pesan error yang aman (tanpa istilah teknis atau path server).
+
+### Keamanan yang diterapkan
+- **Kata sandi:** hash scrypt (tidak pernah disimpan polos), kebijakan minimal 10 karakter, tolak sandi umum/memuat nama pengguna/monoton,
+  verifikasi dengan waktu yang disamakan agar nama pengguna tidak bisa ditebak lewat timing.
+- **Sesi:** token acak 256-bit; **hanya hash SHA-256 token** yang disimpan di database. Cookie HttpOnly + SameSite=Lax (+ Secure dan awalan `__Host-`
+  saat HTTPS). Sesi baru setiap login (anti session fixation), batas 10 perangkat/akun, masa berlaku geser plus batas mutlak 30 hari,
+  logout menghapus sesi di server, nonaktifkan/hapus akun langsung mematikan semua sesinya.
+- **CSRF:** token per sesi pada semua permintaan yang mengubah data, ditambah pemeriksaan `Origin`/`Sec-Fetch-Site` (permintaan lintas situs ditolak).
+- **Brute force:** pembatasan percobaan login per (nama pengguna + IP) dan per IP, pendaftaran 5/jam per IP, pemeriksaan link 20/menit, ganti sandi dan hapus akun
+  dibatasi. Honeypot dan kode undangan melawan bot pendaftaran. Semua tersimpan di SQLite sehingga bertahan saat restart.
+- **Privasi:** IP tidak disimpan mentah (hanya HMAC), URL video tidak disimpan (hanya domain), log audit tanpa sandi/token, folder hasil per job berizin 0700,
+  database 0600, `secure_delete` aktif. Path hasil divalidasi (anti path traversal) dan setiap berkas diperiksa kepemilikannya.
+- **Header:** CSP ketat, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, COOP/CORP, HSTS bila HTTPS.
+- **Backup:** `python manage.py backup` (salinan konsisten lewat API backup SQLite, 0600, dipangkas ke N terbaru). Berisi hash sandi: simpan aman.
+
 ## Deploy ke server (Docker)
 
 ```bash
-cp .env.example .env        # isi minimal CLIPPER_AUTH_USER dan CLIPPER_AUTH_PASSWORD
+cp .env.example .env        # isi CLIPPER_ADMIN_USER dan CLIPPER_ADMIN_PASSWORD (sandi minimal 10 karakter)
 docker compose up -d --build
 docker compose logs -f
 ```
 Web UI berjalan di `127.0.0.1:5000` pada server. Untuk akses dari internet, **pasang reverse proxy HTTPS** (jangan buka
-port 5000 langsung). Contoh Caddy (HTTPS otomatis):
+port 5000 langsung). Contoh Caddy (HTTPS otomatis, meneruskan Host dan IP asli):
 ```
 clipper.contoh.com {
     reverse_proxy 127.0.0.1:5000
 }
 ```
+Lalu di `.env` isi `CLIPPER_COOKIE_SECURE=true` dan `CLIPPER_TRUST_PROXY=true`. Tanpa `TRUST_PROXY`, semua pengunjung terlihat berasal dari IP proxy,
+sehingga kuota dan pembatasan login berlaku untuk semua orang sekaligus.
+
+**Pembersihan terjadwal (cron) sudah ada di dalam container.** Entrypoint menjalankan gunicorn dan `supercronic` bersama-sama:
+- tiap 15 menit: `python manage.py cleanup` menghapus hasil kedaluwarsa (tamu 24 jam, akun 7 hari), sisa berkas yatim, sesi dan catatan lama;
+- tiap hari 03:30: `python manage.py backup --keep 7` (disimpan di `/data/backups`).
+Ubah jadwal lewat `CLIPPER_CLEANUP_CRON` / `CLIPPER_BACKUP_CRON` (cron 5 kolom; kosongkan `BACKUP_CRON` untuk mematikan backup). Ekspresi salah membuat container gagal start dengan pesan jelas;
+bila gunicorn atau cron mati, container ikut berhenti sehingga `restart: unless-stopped` memulihkannya.
+
+**Tanpa Docker**, jalankan perintah yang sama langsung atau dari cron host:
+```bash
+python manage.py cleanup --dry-run        # lihat apa yang akan dihapus
+python manage.py cleanup                  # hapus sekarang
+# crontab -e   (Linux/macOS)
+*/15 * * * * cd /path/video-clipper && .venv/bin/python manage.py cleanup --quiet
+30 3 * * *   cd /path/video-clipper && .venv/bin/python manage.py backup --keep 7
+```
+Windows: Task Scheduler dengan `python manage.py cleanup --quiet`. Tanpa cron pun, thread internal membersihkan tiap 10 menit (`CLIPPER_INTERNAL_CLEANUP=true`, bawaan di luar Docker).
+
 Catatan penting:
-- **Halaman login:** setelah `CLIPPER_AUTH_USER` / `CLIPPER_AUTH_PASSWORD` diisi, web UI menampilkan halaman login sendiri
-  (bukan dialog bawaan browser): error tampil di dalam form, ada tampilkan/sembunyikan kata sandi, peringatan Caps Lock,
-  "ingat saya 14 hari", tema gelap/terang otomatis, dan tombol **Keluar** di halaman utama. Sesi memakai cookie
-  (HttpOnly, SameSite=Lax) dan form dilindungi token CSRF. Percobaan gagal dibatasi: 5 kali gagal berturut-turut mengunci IP
-  itu 5 menit (`CLIPPER_LOGIN_MAX_ATTEMPTS`, `CLIPPER_LOGIN_LOCK_SECONDS`), dengan hitung mundur di layar.
-  Skrip/curl tetap bisa memakai Basic Auth: `curl -u user:password ...`.
-- **Di belakang reverse proxy HTTPS**, isi di `.env`: `CLIPPER_COOKIE_SECURE=true` dan `CLIPPER_TRUST_PROXY=true`.
-  Tanpa `TRUST_PROXY`, semua pengunjung terlihat berasal dari IP proxy sehingga pembatasan login berlaku untuk semua orang sekaligus.
-  Ganti password = semua sesi lama otomatis tidak berlaku.
-- **Selalu isi login** (`CLIPPER_AUTH_USER` / `CLIPPER_AUTH_PASSWORD`). Tanpa itu siapa pun yang menemukan alamatnya dapat memakai
-  CPU dan bandwidth server Anda. Disarankan juga `CLIPPER_ALLOWED_DOMAINS=youtube.com,youtu.be` agar server hanya mengunduh dari domain itu.
-- Atur beban dengan `CLIPPER_MAX_JOBS` (render bersamaan; sisanya antre), `CLIPPER_MAX_CLIP_SECONDS` (bawaan compose 1800),
-  dan `CLIPPER_RETENTION_HOURS` (hapus hasil otomatis, bawaan compose 24 jam).
-- Container berjalan sebagai user non-root. Data (hasil klip dan model Whisper) ada di volume `clipper-data`.
-- Hanya 1 proses gunicorn (status job ada di memori); jangan menambah `--workers`.
+- Batasi domain unduhan (`CLIPPER_ALLOWED_DOMAINS=youtube.com,youtu.be`) dan atur beban dengan `CLIPPER_MAX_JOBS`, kuota, dan `CLIPPER_MAX_CLIP_SECONDS`.
+- Container berjalan sebagai user non-root dengan `cap_drop: ALL`. Data (hasil, database SQLite, backup, model Whisper, cookies) ada di volume `clipper-data`.
+- Hanya 1 proses gunicorn (status job berjalan ada di memori); jangan menambah `--workers`.
 - Image tanpa Whisper (lebih kecil): ubah `WITH_WHISPER: "false"` di `docker-compose.yml`. GPU tidak disiapkan di image ini.
 - Perbarui yt-dlp secara berkala: `docker compose build --no-cache && docker compose up -d`.
-- Proxy/cookies untuk YouTube: isi `CLIPPER_PROXY` / `CLIPPER_COOKIES_FILE` di `.env` (mount file cookies ke container).
+- Proxy/cookies untuk YouTube: `CLIPPER_PROXY` di `.env`; cookies lewat tombol Cookies (admin) atau `docker cp cookies.txt video-clipper:/data/cookies.txt`.
 - Endpoint cek kesehatan: `GET /healthz`.
 
 ## Livestream yang masih berjalan (mode live)
@@ -217,7 +269,7 @@ Syarat & batasan:
 - Mode live selalu merender ulang (libx264 + AAC), jadi lebih lambat dari mode `--fast` pada video biasa.
 - Estimasi data: sebesar klip + sekitar 3 segmen tambahan (2 margin + sq=0).
 
-Uji offline tanpa internet (butuh ffmpeg): `python tests/test_live_local.py` (mode live), `python tests/test_subs_frames.py` (subtitle, frame, render), `python tests/test_web.py` (web app), `python tests/test_cookies.py` (cookies dan penerjemah error) dan `python tests/test_config.py` (konfigurasi).
+Uji offline tanpa internet (butuh ffmpeg): `python tests/test_live_local.py` (mode live), `python tests/test_subs_frames.py` (subtitle, frame, render), `python tests/test_auth.py` (akun, sesi, CSRF, brute force), `python tests/test_data.py` (kepemilikan hasil, kuota, admin), `python tests/test_cleanup.py` (cron dan manage.py), `python tests/test_web.py`, `python tests/test_cookies.py` dan `python tests/test_config.py`.
 
 ## Catatan
 - Mode presisi (default) memotong tepat di detik yang diminta; `--fast` jauh lebih cepat tapi bisa meleset beberapa detik.

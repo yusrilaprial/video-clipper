@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>{% block title %}{% endblock %} · Video Clipper</title>
+<style>
+  :root {
+    --bg1:#0b0d12; --bg2:#141a2b; --card:rgba(24,27,34,.82); --border:rgba(255,255,255,.08);
+    --fg:#eef0f6; --mut:#9aa3b8; --field:#10131a; --field-b:#2a2f3a;
+    --acc:#4f8cff; --acc2:#7b61ff; --err:#ff6b6b; --err-bg:rgba(255,107,107,.1);
+    --ok:#3ecf8e; --ok-bg:rgba(62,207,142,.1); --shadow:0 24px 60px rgba(0,0,0,.45);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg1:#eef2fb; --bg2:#dfe7fa; --card:rgba(255,255,255,.88); --border:rgba(20,30,60,.08);
+      --fg:#151a2b; --mut:#5d6783; --field:#fff; --field-b:#ccd4e6;
+      --err:#d33a3a; --err-bg:rgba(211,58,58,.08); --ok:#16905c; --ok-bg:rgba(22,144,92,.09);
+      --shadow:0 24px 60px rgba(40,60,120,.18);
+    }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body {
+    margin:0; display:flex; align-items:center; justify-content:center; padding:24px;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--fg);
+    background:radial-gradient(1000px 600px at 15% 10%, rgba(79,140,255,.22), transparent 60%),
+               radial-gradient(900px 600px at 90% 90%, rgba(123,97,255,.20), transparent 60%),
+               linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment:fixed;
+  }
+  .card {
+    width:100%; max-width:410px; padding:36px 32px 28px; border-radius:22px;
+    background:var(--card); border:1px solid var(--border); box-shadow:var(--shadow);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    animation:rise .45s ease both;
+  }
+  .brand { display:flex; flex-direction:column; align-items:center; text-align:center; margin-bottom:26px; }
+  .logo {
+    width:58px; height:58px; border-radius:17px; display:grid; place-items:center; color:#fff; margin-bottom:16px;
+    background:linear-gradient(135deg,var(--acc),var(--acc2)); box-shadow:0 10px 24px rgba(79,140,255,.38);
+  }
+  .logo svg { width:28px; height:28px; }
+  h1 { margin:0 0 6px; font-size:1.45rem; letter-spacing:-.01em; }
+  .sub { margin:0; color:var(--mut); font-size:.95rem; }
+
+  .banner {
+    display:flex; gap:10px; align-items:flex-start; padding:11px 13px; margin:0 0 18px; border-radius:12px;
+    font-size:.9rem; line-height:1.4; border:1px solid transparent;
+  }
+  .banner svg { flex:none; width:18px; height:18px; margin-top:1px; }
+  .banner.err { background:var(--err-bg); border-color:rgba(255,107,107,.35); color:var(--err); }
+  .banner.ok  { background:var(--ok-bg);  border-color:rgba(62,207,142,.35);  color:var(--ok); }
+  .shake { animation:shake .38s ease; }
+
+  .field { margin-bottom:16px; }
+  label.lbl { display:block; font-size:.82rem; font-weight:600; color:var(--mut); margin:0 0 7px; }
+  .control { position:relative; }
+  .control > svg.lead {
+    position:absolute; left:14px; top:50%; width:18px; height:18px; transform:translateY(-50%);
+    color:var(--mut); pointer-events:none; transition:color .15s;
+  }
+  .control input {
+    width:100%; height:48px; padding:0 46px 0 44px; border-radius:12px; font-size:1rem; color:var(--fg);
+    background:var(--field); border:1px solid var(--field-b); outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .control input::placeholder { color:var(--mut); opacity:.65; }
+  .control input:focus { border-color:var(--acc); box-shadow:0 0 0 4px rgba(79,140,255,.18); }
+  .control:focus-within > svg.lead { color:var(--acc); }
+  .control.invalid input { border-color:var(--err); }
+  .eye {
+    position:absolute; right:6px; top:50%; transform:translateY(-50%); width:36px; height:36px; display:grid;
+    place-items:center; border:0; border-radius:9px; background:transparent; color:var(--mut); cursor:pointer;
+  }
+  .eye:hover { color:var(--fg); background:rgba(127,127,127,.12); }
+  .eye:focus-visible { outline:2px solid var(--acc); }
+  .eye svg { width:19px; height:19px; }
+  .eye .off { display:none; } .eye[aria-pressed="true"] .on { display:none; } .eye[aria-pressed="true"] .off { display:block; }
+  .hint { min-height:1.1em; margin:6px 2px 0; font-size:.8rem; color:#e0a030; display:none; }
+  .hint.show { display:block; }
+
+  .row { display:flex; align-items:center; justify-content:space-between; margin:4px 0 20px; }
+  .check { display:flex; align-items:center; gap:9px; font-size:.9rem; color:var(--mut); cursor:pointer; user-select:none; }
+  .check input { position:absolute; opacity:0; width:0; height:0; }
+  .box {
+    width:19px; height:19px; border-radius:6px; border:1.5px solid var(--field-b); background:var(--field);
+    display:grid; place-items:center; transition:all .15s;
+  }
+  .box svg { width:12px; height:12px; color:#fff; opacity:0; transform:scale(.6); transition:all .15s; }
+  .check input:checked + .box { background:var(--acc); border-color:var(--acc); }
+  .check input:checked + .box svg { opacity:1; transform:scale(1); }
+  .check input:focus-visible + .box { box-shadow:0 0 0 4px rgba(79,140,255,.25); }
+
+  button.submit {
+    position:relative; width:100%; height:50px; border:0; border-radius:12px; cursor:pointer; color:#fff;
+    font-size:1rem; font-weight:650; letter-spacing:.01em;
+    background:linear-gradient(135deg,var(--acc),var(--acc2)); box-shadow:0 10px 22px rgba(79,140,255,.32);
+    transition:transform .12s, box-shadow .12s, filter .12s;
+  }
+  button.submit:hover:not(:disabled) { filter:brightness(1.07); box-shadow:0 12px 26px rgba(79,140,255,.42); }
+  button.submit:active:not(:disabled) { transform:translateY(1px); }
+  button.submit:focus-visible { outline:3px solid rgba(79,140,255,.45); outline-offset:2px; }
+  button.submit:disabled { cursor:not-allowed; filter:saturate(.55) brightness(.9); box-shadow:none; }
+  button.submit .spin { display:none; width:20px; height:20px; border-radius:50%; margin:auto;
+    border:2.5px solid rgba(255,255,255,.35); border-top-color:#fff; animation:spin .7s linear infinite; }
+  button.submit.loading .txt { display:none; } button.submit.loading .spin { display:block; }
+
+  .foot { margin:22px 0 0; text-align:center; font-size:.78rem; color:var(--mut); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  @keyframes rise { from { opacity:0; transform:translateY(14px) scale(.985); } to { opacity:1; transform:none; } }
+  @keyframes shake { 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .card, .shake, button.submit .spin { animation:none; } }
+  @media (max-width:440px) { .card { padding:30px 22px 24px; border-radius:18px; } }
+
+  .banner.info { background:var(--acc-soft); border-color:rgba(79,140,255,.35); color:var(--acc); }
+  :root { --acc-soft:rgba(79,140,255,.12); }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .meter { height:6px; border-radius:6px; background:var(--field-b); overflow:hidden; margin-top:9px; }
+  .meter i { display:block; height:100%; width:0; border-radius:6px; background:var(--err); transition:width .25s, background .25s; }
+  .meter i.mid { background:var(--warn,#e0a030); } .meter i.good { background:var(--ok); }
+  .rules { margin:7px 2px 0; font-size:.8rem; color:var(--mut); display:flex; gap:12px; flex-wrap:wrap; }
+  .rules span::before { content:"○ "; } .rules span.ok { color:var(--ok); } .rules span.ok::before { content:"● "; }
+  .match { min-height:1.1em; margin:6px 2px 0; font-size:.8rem; }
+  .match.bad { color:var(--err); } .match.good { color:var(--ok); }
+  .alt { margin:16px 0 0; text-align:center; font-size:.9rem; color:var(--mut); }
+  .alt a { color:var(--acc); font-weight:600; text-decoration:none; } .alt a:hover { text-decoration:underline; }
+  .alt .sep { margin:0 8px; opacity:.5; }
+  .fine { margin:14px 0 0; font-size:.8rem; color:var(--mut); text-align:center; line-height:1.45; }
+  .card { max-width:430px; }
+</style>
+</head>
+<body>
+<main class="card" id="card">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+    </div>
+    <h1>Video Clipper</h1>
+    <p class="sub">{% block subtitle %}{% endblock %}</p>
+  </div>
+
+  {% if error %}
+  <div class="banner err shake" role="alert" id="msg">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+    <span id="msgText">{{ error }}</span>
+  </div>
+  {% elif info %}
+  <div class="banner info" role="status" id="msg">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    <span>{{ info }}</span>
+  </div>
+  {% elif bye %}
+  <div class="banner ok" role="status" id="msg">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+    <span>Anda sudah keluar. Sampai jumpa lagi!</span>
+  </div>
+  {% endif %}
+
+  {% block form %}{% endblock %}
+  {% block foot %}{% endblock %}
+</main>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = document.querySelector('form.authform'), btn = $('btn');
+
+  // tampilkan / sembunyikan kata sandi (untuk setiap kolom sandi)
+  Array.prototype.forEach.call(document.querySelectorAll('.eye'), function (eye) {
+    eye.addEventListener('click', function () {
+      var inp = $(eye.getAttribute('data-for')), show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      eye.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      eye.title = eye.getAttribute('aria-label'); inp.focus();
+    });
+  });
+
+  // peringatan Caps Lock (inline, bukan popup)
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=password], input[data-pw]'), function (inp) {
+    var hint = $('caps');
+    var caps = function (e) { if (hint && e.getModifierState) hint.classList.toggle('show', e.getModifierState('CapsLock')); };
+    inp.addEventListener('keydown', caps); inp.addEventListener('keyup', caps);
+    inp.addEventListener('blur', function () { if (hint) hint.classList.remove('show'); });
+  });
+
+  // hapus tanda error saat pengguna mengetik lagi
+  Array.prototype.forEach.call(document.querySelectorAll('.control input'), function (el) {
+    el.addEventListener('input', function () { el.parentNode.classList.remove('invalid'); });
+  });
+
+  // pengukur kekuatan kata sandi + kecocokan konfirmasi (saran saja; server yang memutuskan)
+  var pw = $('password'), pw2 = $('password2'), meter = $('meter');
+  if (pw && meter) {
+    var min = parseInt(pw.getAttribute('data-min'), 10) || 10;
+    var upd = function () {
+      var v = pw.value, cls = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(function (r) { return r.test(v); }).length;
+      var okLen = v.length >= min, okMix = cls >= 2 || v.length >= 16;
+      var score = (okLen ? 1 : 0) + (okMix ? 1 : 0) + (v.length >= 14 ? 1 : 0) + (cls >= 3 ? 1 : 0);
+      var bar = meter.firstElementChild; bar.style.width = (v ? Math.max(12, score * 25) : 0) + '%';
+      bar.className = score >= 3 ? 'good' : score === 2 ? 'mid' : '';
+      $('r1').classList.toggle('ok', okLen); $('r2').classList.toggle('ok', okMix);
+      if (pw2) match();
+    };
+    var match = function () {
+      var m = $('match'); if (!pw2.value) { m.textContent = ''; m.className = 'match'; return; }
+      var same = pw.value === pw2.value; m.textContent = same ? 'Kata sandi cocok' : 'Konfirmasi belum sama'; m.className = 'match ' + (same ? 'good' : 'bad');
+    };
+    pw.addEventListener('input', upd); if (pw2) pw2.addEventListener('input', match);
+  }
+
+  function showError(text) {
+    var box = $('msg');
+    if (!box || !box.classList.contains('err')) {
+      var old = box; box = document.createElement('div');
+      box.id = 'msg'; box.className = 'banner err'; box.setAttribute('role', 'alert');
+      box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span id="msgText"></span>';
+      if (old) old.remove(); form.parentNode.insertBefore(box, form);
+    }
+    $('msgText').textContent = text;
+    box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+  }
+
+  // validasi kolom kosong inline + status memuat saat kirim
+  if (form) form.addEventListener('submit', function (e) {
+    var req = Array.prototype.filter.call(form.querySelectorAll('input[required]'), function (i) { return !i.value.trim(); });
+    if (req.length) {
+      e.preventDefault(); req[0].parentNode.classList.add('invalid');
+      showError('Lengkapi kolom yang wajib diisi.'); req[0].focus(); return;
+    }
+    if (pw2 && pw && pw.value !== pw2.value) {
+      e.preventDefault(); pw2.parentNode.classList.add('invalid'); showError('Konfirmasi kata sandi belum sama.'); pw2.focus(); return;
+    }
+    btn.classList.add('loading'); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  });
+  var remaining = btn ? (parseInt(btn.getAttribute('data-retry'), 10) || 0) : 0;
+  window.addEventListener('pageshow', function () {
+    if (!btn) return; btn.classList.remove('loading'); if (!remaining) btn.disabled = false; btn.removeAttribute('aria-busy');
+  });
+
+  // hitung mundur saat dibatasi sementara
+  if (btn && remaining > 0) {
+    btn.disabled = true;
+    var label = $('btnTxt'), base = label.textContent;
+    (function tick() {
+      var t = $('msgText');
+      if (remaining <= 0) { btn.disabled = false; label.textContent = base; if (t) t.textContent = 'Silakan coba lagi.'; return; }
+      label.textContent = 'Coba lagi dalam ' + remaining + ' dtk';
+      if (t) t.textContent = 'Terlalu banyak percobaan. Coba lagi dalam ' + remaining + ' detik.';
+      remaining -= 1; setTimeout(tick, 1000);
+    })();
+  }
+})();
+</script>
+</body>
+</html>

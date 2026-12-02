@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0b0d12">
+<meta name="csrf-token" content="{{ csrf }}">
 <title>Video Clipper</title>
 <script>
   // terapkan tema tersimpan sebelum render (hindari kedipan)
@@ -240,6 +241,15 @@
   .toast.show { opacity:1; transform:translate(-50%,0); } .toast.err { border-color:rgba(255,107,107,.5); color:var(--err); }
   @media (min-width:980px) { .toast { bottom:28px; } }
 
+  /* ---------- akun, tamu ---------- */
+  .linkbtn.pri { background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; border:0; } .linkbtn.pri:hover { filter:brightness(1.08); background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#fff; }
+  .linkbtn span.keep { display:inline; } .linkbtn .un { display:none; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  @media (min-width:640px) { .linkbtn .un { display:inline; } }
+  .guest p { margin:0 0 12px; font-size:.9rem; color:var(--mut); } .guest b { color:var(--fg); }
+  .dlg h3 { margin:0 0 8px; font-size:.92rem; } .dlg > .sec { display:grid; gap:10px; padding-top:14px; border-top:1px dashed var(--border); }
+  .dlg details.how { border:1px solid var(--border); border-radius:12px; padding:12px 14px; background:var(--card2); } .dlg details.how[open] { display:grid; gap:10px; }
+  .btn.inline { width:auto; padding:0 18px; height:44px; } .row3 { display:grid; gap:10px; }
+  .quota.out { color:var(--err); }
   /* ---------- cookies & error terjemahan ---------- */
   #cookieBtn { position:relative; } .cstat { width:9px; height:9px; border-radius:50%; background:var(--field-b); flex:none; }
   #cookieBtn.on .cstat { background:var(--ok); box-shadow:0 0 0 3px rgba(62,207,142,.2); } #cookieBtn.warn .cstat { background:var(--warn); }
@@ -268,6 +278,7 @@
   @keyframes slide { 0% { margin-left:-35%; } 100% { margin-left:100%; } }
   @media (prefers-reduced-motion: reduce) { * { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; } }
   @media (max-width:640px) { dialog { width:100%; max-width:none; margin:auto 0 0; border-radius:20px 20px 0 0; max-height:92dvh; } }
+  @media (max-width:420px) { .appbar { gap:8px; padding-left:12px; padding-right:12px; } .linkbtn { padding:0 10px; } .bname { display:none; } }
   @media (max-width:360px) { .layout { padding:12px; } .card { padding:14px; } .row2 { gap:8px; } .seg span { font-size:.8rem; } }
 </style>
 </head>
@@ -291,22 +302,28 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></symbol>
 </svg>
 
 <header class="appbar">
-  <div class="brand"><span class="logo"><svg class="ic"><use href="#i-scissors"/></svg></span>Video Clipper</div>
+  <div class="brand"><span class="logo"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="bname">Video Clipper</span></div>
   <button type="button" class="iconbtn" id="themeBtn" aria-label="Ganti tema terang/gelap" title="Ganti tema">
     <svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg>
   </button>
+  {% if me.role == 'admin' %}
+  <a class="linkbtn" href="/admin" title="Panel admin"><svg class="ic"><use href="#i-shield"/></svg><span>Admin</span></a>
   <button type="button" class="linkbtn" id="cookieBtn" aria-haspopup="dialog" title="Cookies YouTube">
     <svg class="ic"><use href="#i-key"/></svg><span>Cookies</span><i class="cstat" id="cstat"></i>
   </button>
-  {% if auth_enabled %}
-  <form method="post" action="/logout">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit" class="linkbtn" title="Keluar dari akun"><svg class="ic"><use href="#i-logout"/></svg><span>Keluar</span></button>
-  </form>
+  {% endif %}
+  {% if me.logged_in %}
+  <button type="button" class="linkbtn" id="accountBtn" aria-haspopup="dialog" title="Akun saya"><svg class="ic"><use href="#i-user"/></svg><span class="un">{{ me.username }}</span></button>
+  {% else %}
+  <a class="linkbtn" href="/login" title="Masuk"><svg class="ic"><use href="#i-login"/></svg><span class="keep">Masuk</span></a>
+  {% if registration != 'closed' %}<a class="linkbtn pri" href="/register" title="Buat akun"><span class="keep">Daftar</span></a>{% endif %}
   {% endif %}
 </header>
 
@@ -426,6 +443,15 @@
   </div>
 
   <aside class="stack side" aria-label="Ringkasan dan hasil">
+    {% if not me.logged_in %}
+    <section class="card guest" id="cardGuest">
+      <h2><svg class="ic"><use href="#i-info"/></svg>Mode tamu</h2>
+      {% set ra = me.retention_anon_hours %}{% set ru = me.retention_user_hours / 24 %}
+      <p>Hasil klip tersimpan di <b>browser ini</b> dan <b>dihapus otomatis dalam {{ ra|int if ra >= 1 else ra }} jam</b>.
+         {% if me.quota.limit %}Kuota <b>{{ me.quota.limit }} klip/hari</b>{% endif %}{% if me.max_clip %}, maks. <b>{{ me.max_clip // 60 }} menit</b> per klip{% endif %}.</p>
+      {% if registration != 'closed' %}<a class="btn sec" href="/register" style="text-decoration:none"><svg class="ic"><use href="#i-user"/></svg>Daftar gratis: simpan {{ ru|round(1)|string|replace('.0','') }} hari{% if registration == 'approval' %} (perlu persetujuan admin){% endif %}</a>{% endif %}
+    </section>
+    {% endif %}
     <section class="card" id="cardRun">
       <h2>Ringkasan</h2>
       <dl class="sum" id="sum">
@@ -434,6 +460,7 @@
         <div><dt>Frame</dt><dd id="sFrame">-</dd></div>
         <div><dt>Subtitle</dt><dd id="sSubs">-</dd></div>
         <div><dt>Kualitas</dt><dd id="sQual">-</dd></div>
+        <div><dt>Kuota</dt><dd id="sQuota" class="quota">-</dd></div>
       </dl>
       <button type="button" class="btn cta-side" data-run id="btnRun"><svg class="ic"><use href="#i-scissors"/></svg><span class="spin" aria-hidden="true"></span><span class="lbl2">Potong &amp; Render</span></button>
       <div class="banner err" id="runErr" role="alert" hidden><svg class="ic"><use href="#i-alert"/></svg><span id="runErrText"></span></div>
@@ -461,9 +488,9 @@
     </section>
 
     <section class="card" id="cardHist">
-      <div class="hhead"><h2><svg class="ic"><use href="#i-clock"/></svg>Riwayat</h2><button type="button" class="iconbtn tiny" id="histClear" hidden>Hapus semua</button></div>
+      <div class="hhead"><h2><svg class="ic"><use href="#i-clock"/></svg>Riwayat Anda</h2><button type="button" class="iconbtn tiny" id="histClear" hidden>Hapus semua</button></div>
       <ul class="hlist" id="hlist"></ul>
-      <p class="hempty" id="hempty">Belum ada klip. Hasil terbaru akan muncul di sini.</p>
+      <p class="hempty" id="hempty">Belum ada klip. Hasil terbaru akan muncul di sini dan hanya bisa dilihat oleh Anda.</p>
     </section>
   </aside>
 </main>
@@ -474,6 +501,7 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+{% if me.role == 'admin' %}
 <dialog id="cookieDlg" aria-labelledby="cdTitle">
   <div class="dlg">
     <h2 id="cdTitle"><svg class="ic"><use href="#i-key"/></svg>Cookies YouTube
@@ -495,9 +523,44 @@
       <div class="btnrow" id="cBtns"><button type="button" class="btn" id="cUpload" disabled><span class="spin" aria-hidden="true"></span><span class="lbl3">Unggah cookies</span></button>
         <button type="button" class="btn sec danger" id="cDelete" hidden><svg class="ic"><use href="#i-trash"/></svg>Hapus cookies</button></div>
     </div>
-    <div class="banner info" id="cNoManage" hidden><svg class="ic"><use href="#i-info"/></svg><span>Unggah lewat web dimatikan karena server terbuka tanpa login. Isi <code>CLIPPER_AUTH_USER</code> dan <code>CLIPPER_AUTH_PASSWORD</code>, atau letakkan file cookies di server (<code>CLIPPER_COOKIES_FILE</code>).</span></div>
+    <div class="banner info" id="cNoManage" hidden><svg class="ic"><use href="#i-info"/></svg><span>Cookies YouTube hanya bisa dikelola oleh admin server.</span></div>
   </div>
 </dialog>
+{% endif %}
+
+{% if me.logged_in %}
+<dialog id="acctDlg" aria-labelledby="adTitle">
+  <div class="dlg">
+    <h2 id="adTitle"><svg class="ic"><use href="#i-user"/></svg>Akun saya
+      <button type="button" class="iconbtn x" id="aClose" aria-label="Tutup"><svg class="ic"><use href="#i-x"/></svg></button></h2>
+    <div class="cstatus on"><svg class="ic"><use href="#i-check"/></svg><div><b>{{ me.username }}</b>
+      <small>{{ 'Admin' if me.role == 'admin' else 'Pengguna' }} · hasil klip disimpan {{ (me.retention_user_hours / 24)|round(1)|string|replace('.0','') }} hari dan hanya bisa diakses oleh Anda</small></div></div>
+    <div class="sec">
+      <details class="how" id="pwBox"><summary>Ganti kata sandi</summary>
+        <div><label class="lbl" for="apCur">Kata sandi saat ini</label><input class="input" id="apCur" type="password" autocomplete="current-password"></div>
+        <div><label class="lbl" for="apNew">Kata sandi baru</label><input class="input" id="apNew" type="password" autocomplete="new-password"></div>
+        <div><label class="lbl" for="apNew2">Ulangi kata sandi baru</label><input class="input" id="apNew2" type="password" autocomplete="new-password"></div>
+        <button type="button" class="btn inline" id="apSave">Simpan kata sandi</button>
+      </details>
+      <div class="msg" id="aMsg" aria-live="polite"></div>
+      <div class="row3">
+        <button type="button" class="btn sec" id="apAll"><svg class="ic"><use href="#i-logout"/></svg>Keluar dari semua perangkat lain</button>
+        <a class="btn sec" href="/api/account/export" download="data-saya.json" style="text-decoration:none"><svg class="ic"><use href="#i-download"/></svg>Unduh data saya (JSON)</a>
+        <form method="post" action="/logout" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn sec"><svg class="ic"><use href="#i-logout"/></svg>Keluar</button></form>
+      </div>
+    </div>
+    <div class="sec">
+      <details class="how"><summary style="color:var(--err)">Hapus akun saya</summary>
+        <p class="help" style="margin:0">Akun dan <b>semua hasil klip</b> Anda dihapus permanen dan tidak bisa dikembalikan.</p>
+        <div><label class="lbl" for="adPw">Konfirmasi dengan kata sandi</label><input class="input" id="adPw" type="password" autocomplete="current-password"></div>
+        <button type="button" class="btn sec danger inline" id="adGo">Hapus akun permanen</button>
+      </details>
+    </div>
+  </div>
+</dialog>
+{% endif %}
+
 
 <script>
 (function () {
@@ -505,6 +568,8 @@
   var D = {{ defaults|tojson }};
   var FRAMES = {{ frames_json|tojson }};
   var QUAL = {{ dict(qualities)|tojson }};
+  var ME = D.me;
+  var CSRF = document.querySelector('meta[name="csrf-token"]').content;
   var $ = function (id) { return document.getElementById(id); };
   var qa = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
@@ -526,11 +591,14 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = 'toast'; }, 3200);
   }
   function api(url, opts) {
+    opts = opts || {};
+    if ((opts.method || 'GET').toUpperCase() !== 'GET') opts.headers = Object.assign({}, opts.headers, { 'X-CSRF-Token': CSRF });
     return fetch(url, opts).then(function (r) {
       if (r.status === 401) { var e = new Error('expired'); e.expired = true; throw e; }
       return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
     });
   }
+
   var post = function (u, b, signal) { return api(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: signal }); };
   var expiredHtml = 'Sesi berakhir. <a href="/login">Masuk lagi</a>';
   var COOKIE_CODES = ['bot_check', 'age', 'members', 'private'];
@@ -581,7 +649,7 @@
     if (t1 <= t0) return bad('Waktu akhir harus lebih besar dari waktu mulai.', 'end');
     if (!rel && S.duration && !S.live && t1 > S.duration + 0.5) return bad('Melewati durasi video (' + fmt(S.duration) + ').', 'end');
     var len = t1 - t0;
-    if (D.max_clip && len > D.max_clip && !$('test').checked) return bad('Durasi klip ' + fmt(len) + ' melebihi batas server (' + fmt(D.max_clip) + ').');
+    if (ME.max_clip && len > ME.max_clip && !$('test').checked) return bad('Durasi klip ' + fmt(len) + ' melebihi batas (' + fmt(ME.max_clip) + (ME.logged_in || ME.registration === 'closed' ? '' : ' untuk tamu; daftar untuk batas lebih besar') + ').');
     S.range = { t0: t0, t1: t1, rel: rel, len: len };
     box.className = 'rinfo ok';
     txt.innerHTML = rel ? 'Dari <b>' + fmtAgo(t0) + '</b> sampai <b>' + fmtAgo(t1) + '</b> · durasi klip <b>' + fmt(len) + '</b>'
@@ -708,10 +776,11 @@
     var fi = frameInfo(); $('sFrame').textContent = audio ? 'Audio saja' : fi.label + (fi.original ? '' : ' · ' + { blur: 'latar buram', crop: 'potong', pad: 'bingkai' }[val('fit')]);
     $('sSubs').textContent = subs === 'off' ? 'Tanpa subtitle' : { auto: 'Otomatis', youtube: 'Caption YouTube', whisper: 'Whisper AI' }[subs] + ' · ' + ($('subLang').value.trim() || 'auto') + ' · ' + (audio ? '.srt' : { burn: 'tertanam', soft: 'track', srt: '.srt' }[val('submode')]);
     $('sQual').textContent = (QUAL[q] || q) + ($('test').checked ? ' · mode uji' : '');
-    var ready = validUrl($('url').value) && !!S.range && !customBad();
+    var qOut = !!(ME.quota && ME.quota.limit && ME.quota.used >= ME.quota.limit);
+    var ready = validUrl($('url').value) && !!S.range && !customBad() && !qOut;
     qa('[data-run]').forEach(function (b) { b.disabled = !ready || S.busy; });
     $('abTitle').textContent = S.range ? 'Klip ' + fmt(S.range.len) + (audio ? '' : ' · ' + (orig ? 'Asli' : (FRAMES[f] ? FRAMES[f].label : 'Kustom'))) : 'Siap memotong';
-    $('abSub').textContent = ready ? (subs === 'off' ? 'Tanpa subtitle' : 'Subtitle ' + subs) : (!validUrl($('url').value) ? 'Masukkan link video' : 'Lengkapi waktu mulai dan akhir');
+    $('abSub').textContent = qOut ? 'Kuota harian habis' : ready ? (subs === 'off' ? 'Tanpa subtitle' : 'Subtitle ' + subs) : (!validUrl($('url').value) ? 'Masukkan link video' : 'Lengkapi waktu mulai dan akhir');
     if (!skipSave) savePrefs();
   }
   function customBad() {
@@ -757,8 +826,8 @@
     validateRange(); if (!S.range) { toast('Periksa waktu mulai dan akhir', true); $('start').focus(); return; }
     showRunErr('', true); $('cardRes').hidden = true; setBusy(true);
     post('/api/clip', payload()).then(function (r) {
-      if (!r.ok) { setBusy(false); return showRunErrObj(r.data.error ? r.data : { error: 'Permintaan ditolak' }); }
-      S.job = r.data.job_id; S.t0 = Date.now(); showProgress({ status: 'queued', stage: 'queued', percent: null, progress: 'Menunggu antrean...', notes: [] });
+      if (!r.ok) { setBusy(false); if (r.status === 429) loadMe(); return showRunErrObj(r.data.error ? r.data : { error: 'Permintaan ditolak' }); }
+      loadMe(); S.job = r.data.job_id; S.t0 = Date.now(); showProgress({ status: 'queued', stage: 'queued', percent: null, progress: 'Menunggu antrean...', notes: [] });
       $('cardProg').scrollIntoView({ behavior: 'smooth', block: 'center' });
       clearInterval(S.timer); S.timer = setInterval(poll, 1000); poll();
     }).catch(function (e) { setBusy(false); if (e.expired) showRunErr(expiredHtml, true); else showRunErr('Gagal menghubungi server.'); });
@@ -770,8 +839,8 @@
       if (id !== S.job) return;
       if (!r.ok) { clearInterval(S.timer); setBusy(false); $('cardProg').hidden = true; return showRunErr('Job tidak ditemukan. Server mungkin dimulai ulang.'); }
       var j = r.data; $('elapsed').textContent = fmt((Date.now() - S.t0) / 1000);
-      if (j.status === 'done') { clearInterval(S.timer); showProgress(j, true); setBusy(false); addHistory(id, j); showResult(id, j); }
-      else if (j.status === 'error') { clearInterval(S.timer); setBusy(false); $('cardProg').hidden = true; showRunErrObj({ error: j.error || 'Proses gagal', code: j.error_code, hint: j.hint, detail: j.detail, can_manage_cookies: j.can_manage_cookies }); }
+      if (j.status === 'done') { clearInterval(S.timer); showProgress(j, true); setBusy(false); loadHistory(); loadMe(); showResult(id, j); }
+      else if (j.status === 'error') { clearInterval(S.timer); setBusy(false); loadMe(); $('cardProg').hidden = true; showRunErrObj({ error: j.error || 'Proses gagal', code: j.error_code, hint: j.hint, detail: j.detail, can_manage_cookies: j.can_manage_cookies }); }
       else showProgress(j);
     }).catch(function (e) { if (e.expired) { clearInterval(S.timer); setBusy(false); showRunErr(expiredHtml, true); } });
   }
@@ -803,35 +872,51 @@
     $('cardRes').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  /* ------------------------------------------------ riwayat */
-  function hist() { return storeGet('clipper.history', []); }
-  function addHistory(id, j) {
-    var h = hist().filter(function (x) { return x.id !== id; });
-    h.unshift({ id: id, name: j.name, kind: j.kind, size: j.size, srt: !!j.has_srt, ts: Date.now() }); storeSet('clipper.history', h.slice(0, 8)); renderHistory(true);
+  /* ------------------------------------------------ identitas & kuota */
+  function renderQuota() {
+    var q = ME.quota || {}, el = $('sQuota'); if (!el) return;
+    el.textContent = q.limit ? (q.used + ' / ' + q.limit + ' klip hari ini') : 'Tanpa batas';
+    el.classList.toggle('out', !!(q.limit && q.used >= q.limit));
   }
-  function ago(ts) { var s = (Date.now() - ts) / 1000; return s < 60 ? 'baru saja' : s < 3600 ? Math.floor(s / 60) + ' mnt lalu' : s < 86400 ? Math.floor(s / 3600) + ' jam lalu' : Math.floor(s / 86400) + ' hari lalu'; }
-  function renderHistory(verify) {
-    var h = hist(), ul = $('hlist');
-    $('hempty').hidden = h.length > 0; $('histClear').hidden = h.length === 0;
-    ul.innerHTML = h.map(function (x) {
-      return '<li class="hitem' + (x.gone ? ' gone' : '') + '" data-id="' + esc(x.id) + '">' + icon(x.kind === 'audio' ? 'play' : 'film') +
-        '<div class="hn"><b title="' + esc(x.name || '') + '">' + esc(x.name || 'Klip') + '</b><small>' + ago(x.ts) + (x.gone ? ' · kedaluwarsa' : x.size ? ' · ' + fmtSize(x.size) : '') + '</small></div>' +
-        (x.gone ? '' : '<button type="button" class="iconbtn" data-act="play" aria-label="Putar" title="Putar">' + icon('play') + '</button><a class="iconbtn" href="/download/' + esc(x.id) + '" download aria-label="Unduh" title="Unduh">' + icon('download') + '</a>') +
-        '<button type="button" class="iconbtn" data-act="del" aria-label="Hapus dari riwayat" title="Hapus">' + icon('trash') + '</button></li>';
+  function loadMe() {
+    return api('/api/me').then(function (r) { if (r.ok) { ME = r.data; renderQuota(); refresh(true); } }).catch(function () {});
+  }
+
+  /* ------------------------------------------------ riwayat (server; hanya milik identitas ini) */
+  var HIST = [];
+  function left(ts) {
+    var d = ts - Date.now() / 1000;
+    return d <= 0 ? 'segera dihapus' : d < 3600 ? Math.ceil(d / 60) + ' mnt' : d < 172800 ? Math.ceil(d / 3600) + ' jam' : Math.ceil(d / 86400) + ' hari';
+  }
+  function loadHistory() {
+    return api('/api/history').then(function (r) { HIST = (r.ok && r.data.items) || []; renderHistory(); }).catch(function () {});
+  }
+  function renderHistory() {
+    $('hempty').hidden = HIST.length > 0; $('histClear').hidden = HIST.length === 0;
+    $('hlist').innerHTML = HIST.map(function (x) {
+      return '<li class="hitem" data-id="' + esc(x.id) + '">' + icon(x.kind === 'audio' ? 'play' : 'film') +
+        '<div class="hn"><b title="' + esc(x.name || '') + '">' + esc(x.name || 'Klip') + '</b><small>' + (x.size ? fmtSize(x.size) + ' · ' : '') + 'dihapus dalam ' + left(x.expires_at) + '</small></div>' +
+        '<button type="button" class="iconbtn" data-act="play" aria-label="Putar" title="Putar">' + icon('play') + '</button>' +
+        '<a class="iconbtn" href="/download/' + esc(x.id) + '" download aria-label="Unduh" title="Unduh">' + icon('download') + '</a>' +
+        '<button type="button" class="iconbtn" data-act="del" aria-label="Hapus sekarang" title="Hapus sekarang">' + icon('trash') + '</button></li>';
     }).join('');
-    if (verify) return;
-    h.forEach(function (x) {   // tandai yang sudah tidak ada di server
-      api('/api/job/' + x.id).then(function (r) { if (!r.ok && !x.gone) { x.gone = true; storeSet('clipper.history', h); renderHistory(true); } }).catch(function () {});
-    });
   }
   $('hlist').addEventListener('click', function (e) {
     var btn = e.target.closest('button[data-act]'); if (!btn) return;
-    var li = btn.closest('.hitem'), id = li.getAttribute('data-id');
-    if (btn.getAttribute('data-act') === 'del') { storeSet('clipper.history', hist().filter(function (x) { return x.id !== id; })); renderHistory(true); return; }
-    var it = hist().filter(function (x) { return x.id === id; })[0];
-    if (it) showResult(id, { name: it.name, kind: it.kind, size: it.size, has_srt: it.srt, notes: [] });
+    var id = btn.closest('.hitem').getAttribute('data-id');
+    if (btn.getAttribute('data-act') === 'del') {
+      btn.disabled = true;
+      api('/api/job/' + id, { method: 'DELETE' }).then(function (r) { toast(r.ok ? 'Hasil dihapus' : (r.data.error || 'Gagal menghapus'), !r.ok); loadHistory(); }).catch(function () { btn.disabled = false; });
+      return;
+    }
+    var it = HIST.filter(function (x) { return x.id === id; })[0];
+    if (it) showResult(id, { name: it.name, kind: it.kind, size: it.size, has_srt: !!it.has_srt, notes: [] });
   });
-  $('histClear').addEventListener('click', function () { storeSet('clipper.history', []); renderHistory(true); toast('Riwayat dihapus'); });
+  $('histClear').addEventListener('click', function () {
+    var ids = HIST.map(function (x) { return x.id; }), b = this; b.disabled = true;
+    ids.reduce(function (p, id) { return p.then(function () { return api('/api/job/' + id, { method: 'DELETE' }); }); }, Promise.resolve())
+      .then(function () { toast('Semua hasil dihapus'); }).catch(function () {}).then(function () { b.disabled = false; loadHistory(); });
+  });
 
   /* ------------------------------------------------ event */
   $('url').addEventListener('input', function () { urlChanged(false); });
@@ -889,9 +974,10 @@
     $('cManage').hidden = ck.can_manage === false; $('cNoManage').hidden = ck.can_manage !== false;
     $('cDelete').hidden = !ck.uploaded;
   }
-  function loadCookies() { return api('/api/cookies').then(function (r) { renderCookies(r.data); }).catch(function () {}); }
+  function loadCookies() { if (!dlg) return; return api('/api/cookies').then(function (r) { renderCookies(r.data); }).catch(function () {}); }
   function cMsg(t, cls) { var m = $('cMsg'); m.textContent = t; m.className = 'msg' + (cls ? ' ' + cls : ''); }
-  function openCookies() { cMsg('', ''); loadCookies(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+  function openCookies() { if (!dlg) return; cMsg('', ''); loadCookies(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', ''); }
+  if (dlg) {
   $('cookieBtn').addEventListener('click', openCookies);
   $('cClose').addEventListener('click', function () { dlg.close ? dlg.close() : dlg.removeAttribute('open'); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
@@ -903,7 +989,7 @@
   function cBusy(b) { $('cUpload').classList.toggle('loading', b); $('cUpload').disabled = b || !$('cFile').files[0]; $('cDelete').disabled = b; }
   $('cUpload').addEventListener('click', function () {
     var f = $('cFile').files[0]; if (!f) return; var fd = new FormData(); fd.append('file', f); cBusy(true); cMsg('Mengunggah...', '');
-    fetch('/api/cookies', { method: 'POST', headers: { 'X-Clipper': '1' }, body: fd }).then(function (r) {
+    fetch('/api/cookies', { method: 'POST', headers: { 'X-CSRF-Token': CSRF }, body: fd }).then(function (r) {
       if (r.status === 401) throw Object.assign(new Error('expired'), { expired: true });
       return r.json().then(function (d) { return { ok: r.ok, d: d }; });
     }).then(function (r) {
@@ -916,13 +1002,44 @@
   });
   $('cDelete').addEventListener('click', function () {
     cBusy(true);
-    fetch('/api/cookies', { method: 'DELETE', headers: { 'X-Clipper': '1' } }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch('/api/cookies', { method: 'DELETE', headers: { 'X-CSRF-Token': CSRF } }).then(function (r) { return r.json(); }).then(function (d) {
       cBusy(false); renderCookies(d); cMsg(d.error || 'Cookies dihapus.', d.error ? 'err' : 'ok'); if (!d.error) toast('Cookies dihapus');
     }).catch(function () { cBusy(false); cMsg('Gagal menghubungi server.', 'err'); });
   });
+  }
+
+  /* ------------------------------------------------ akun saya (pengguna terdaftar) */
+  var adlg = $('acctDlg');
+  if (adlg) {
+    var aMsg = function (t, c) { var m = $('aMsg'); m.textContent = t; m.className = 'msg' + (c ? ' ' + c : ''); };
+    $('accountBtn').addEventListener('click', function () { aMsg('', ''); if (adlg.showModal) adlg.showModal(); else adlg.setAttribute('open', ''); });
+    $('aClose').addEventListener('click', function () { adlg.close ? adlg.close() : adlg.removeAttribute('open'); });
+    adlg.addEventListener('click', function (e) { if (e.target === adlg) adlg.close(); });
+    $('apSave').addEventListener('click', function () {
+      var cur = $('apCur').value, n1 = $('apNew').value, n2 = $('apNew2').value;
+      if (!cur || !n1) return aMsg('Isi kata sandi saat ini dan yang baru.', 'err');
+      if (n1 !== n2) return aMsg('Konfirmasi kata sandi baru belum sama.', 'err');
+      var b = this; b.disabled = true;
+      api('/api/account/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current: cur, new: n1 }) }).then(function (r) {
+        b.disabled = false; aMsg(r.ok ? (r.data.message || 'Kata sandi diganti.') : (r.data.error || 'Gagal'), r.ok ? 'ok' : 'err');
+        if (r.ok) { $('apCur').value = $('apNew').value = $('apNew2').value = ''; $('pwBox').open = false; toast('Kata sandi diganti'); }
+      }).catch(function () { b.disabled = false; aMsg('Gagal menghubungi server.', 'err'); });
+    });
+    $('apAll').addEventListener('click', function () {
+      api('/api/account/logout-all', { method: 'POST' }).then(function (r) { aMsg(r.ok ? (r.data.devices + ' perangkat lain dikeluarkan.') : (r.data.error || 'Gagal'), r.ok ? 'ok' : 'err'); }).catch(function () {});
+    });
+    $('adGo').addEventListener('click', function () {
+      var pw = $('adPw').value; if (!pw) return aMsg('Masukkan kata sandi untuk konfirmasi.', 'err');
+      if (!this.dataset.armed) { this.dataset.armed = '1'; this.textContent = 'Klik lagi: hapus permanen'; var self = this; setTimeout(function () { delete self.dataset.armed; self.textContent = 'Hapus akun permanen'; }, 4000); return; }
+      api('/api/account', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) }).then(function (r) {
+        if (r.ok) { window.location.href = '/login?bye=1'; } else aMsg(r.data.error || 'Gagal menghapus akun', 'err');
+      }).catch(function () { aMsg('Gagal menghubungi server.', 'err'); });
+    });
+  }
 
   /* ------------------------------------------------ mulai */
-  loadPrefs(); renderHistory(false); loadCookies(); validateRange(); urlChanged(true); refresh(true);
+  loadPrefs(); renderQuota(); loadHistory(); loadCookies(); validateRange(); urlChanged(true); refresh(true);
+  if (location.hash === '#cookies') openCookies();
 })();
 </script>
 </body>

@@ -11,7 +11,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
+from helpers import AppTestCase  # noqa: E402
 
 USER_ERROR = ("ERROR: [youtube] ty-bTl8iD7c: Sign in to confirm you\u2019re not a bot. This helps protect our community. "
               "Use --cookies-from-browser or --cookies for the authentication. See https://github.com/yt-dlp/yt-dlp/wiki/FAQ")
@@ -208,92 +210,86 @@ class YtdlpSessionTest(Base):
             self.assertNotEqual(a["cookiefile"], b["cookiefile"])
 
 
-class WebCookieTest(Base):
-    def app(self, **env):
-        self.env(**env)
-        import app
-        importlib.reload(app)
-        return app, app.app.test_client()
+class WebCookieTest(AppTestCase):
+    """Endpoint cookies: khusus admin, dilindungi CSRF, isi cookies tidak pernah dikembalikan."""
 
-    def upload(self, c, text=None, headers=None, name="cookies.txt"):
+    def upload(self, c, text=None, name="cookies.txt", csrf=True):
         data = {"file": (io.BytesIO((text if text is not None else make_cookies()).encode()), name)}
-        return c.post("/api/cookies", data=data, content_type="multipart/form-data",
-                      headers={"X-Clipper": "1"} if headers is None else headers)
+        h = {"X-CSRF-Token": c.token()} if csrf else {}
+        return c.c.post("/api/cookies", data=data, content_type="multipart/form-data", headers=h,
+                        environ_overrides={"REMOTE_ADDR": c.ip})
 
     def test_status_upload_delete_flow(self):
-        app, c = self.app()
-        self.assertFalse(c.get("/api/cookies").json["configured"])
-        r = self.upload(c)
+        import cookies as ck
+        admin = self.admin_client()
+        self.assertFalse(admin.get("/api/cookies").json["configured"])
+        r = self.upload(admin)
         self.assertEqual(r.status_code, 200)
         j = r.json
         self.assertTrue(j["configured"] and j["uploaded"] and j["login"])
-        self.assertTrue(c.get("/api/cookies").json["uploaded"])
-        r = c.delete("/api/cookies", headers={"X-Clipper": "1"})
-        self.assertFalse(r.json["configured"])
+        self.assertTrue(admin.get("/api/cookies").json["uploaded"])
+        self.assertEqual(stat.S_IMODE(ck.managed_path().stat().st_mode), 0o600)
+        self.assertEqual(admin.delete("/api/cookies").json["configured"], False)
+
+    def test_values_never_returned_to_browser(self):
+        admin = self.admin_client()
+        r = self.upload(admin, make_cookies().replace("\tv\n", "\tNILAI-RAHASIA\n"))
+        self.assertNotIn("NILAI-RAHASIA", r.data.decode())
+        self.assertNotIn("NILAI-RAHASIA", admin.get("/api/cookies").data.decode())
 
     def test_bad_uploads_rejected_with_message(self):
-        app, c = self.app()
-        r = self.upload(c, text="bukan cookies")
+        admin = self.admin_client()
+        r = self.upload(admin, "bukan cookies")
         self.assertEqual(r.status_code, 400)
         self.assertIn("cookie", r.json["error"].lower())
-        r = c.post("/api/cookies", data={}, content_type="multipart/form-data", headers={"X-Clipper": "1"})
+        self.assertIn("JSON", self.upload(admin, '[{"name":"SID"}]').json["error"])
+        r = admin.c.post("/api/cookies", data={}, content_type="multipart/form-data",
+                         headers={"X-CSRF-Token": admin.token()}, environ_overrides={"REMOTE_ADDR": admin.ip})
         self.assertEqual(r.status_code, 400)
-        r = c.post("/api/cookies", data={"file": (io.BytesIO(b"x" * (3 * 1024 * 1024)), "c.txt")},
-                   content_type="multipart/form-data", headers={"X-Clipper": "1"})
+        r = admin.c.post("/api/cookies", data={"file": (io.BytesIO(b"x" * (3 * 1024 * 1024)), "c.txt")},
+                         content_type="multipart/form-data", headers={"X-CSRF-Token": admin.token()},
+                         environ_overrides={"REMOTE_ADDR": admin.ip})
         self.assertEqual(r.status_code, 413)
         self.assertIn("1 MB", r.json["error"])
 
-    def test_custom_header_required_against_csrf(self):
-        app, c = self.app()
-        self.assertEqual(self.upload(c, headers={}).status_code, 400)
-        self.assertEqual(c.delete("/api/cookies").status_code, 400)
+    def test_csrf_token_required(self):
+        admin = self.admin_client()
+        self.assertEqual(self.upload(admin, csrf=False).status_code, 403)
+        self.assertEqual(admin.c.delete("/api/cookies", environ_overrides={"REMOTE_ADDR": admin.ip}).status_code, 403)
 
-    def test_not_manageable_when_open_to_network_without_login(self):
-        app, c = self.app(HOST="0.0.0.0")
-        self.assertFalse(c.get("/api/cookies").json["can_manage"])
-        r = self.upload(c)
-        self.assertEqual(r.status_code, 403)
-        self.assertIn("CLIPPER_AUTH_USER", r.json["error"])
-        self.assertEqual(c.delete("/api/cookies", headers={"X-Clipper": "1"}).status_code, 403)
-        app, c = self.app(HOST="0.0.0.0", AUTH_USER="a", AUTH_PASSWORD="b")  # dengan login: boleh
-        import base64
-        h = {"Authorization": "Basic " + base64.b64encode(b"a:b").decode(), "X-Clipper": "1"}
-        self.assertEqual(self.upload(c, headers=h).status_code, 200)
+    def test_only_admin_can_manage(self):
+        guest, user = self.client(), self.user_client("budi", ip="10.0.0.2")
+        guest.token()
+        self.assertEqual(self.upload(guest).status_code, 401)
+        self.assertEqual(self.upload(user).status_code, 403)
+        self.assertEqual(user.get("/api/cookies").status_code, 403)
+        import cookies as ck
+        self.assertFalse(ck.managed_path().exists())
 
-    def test_cookie_endpoints_need_login_when_auth_enabled(self):
-        app, c = self.app(AUTH_USER="a", AUTH_PASSWORD="b")
-        self.assertEqual(c.get("/api/cookies").status_code, 401)
-        self.assertEqual(self.upload(c).status_code, 401)
-
-    def test_info_error_is_translated_with_payload(self):
-        app, c = self.app()
-        app.get_info = mock.Mock(side_effect=Exception(USER_ERROR))
-        r = c.post("/api/info", json={"url": "https://www.youtube.com/watch?v=ty-bTl8iD7c"})
+    def test_info_error_is_translated_for_admin(self):
+        self.app.get_info = mock.Mock(side_effect=Exception(USER_ERROR))
+        admin = self.admin_client()
+        r = admin.post_json("/api/info", {"url": "https://www.youtube.com/watch?v=ty-bTl8iD7c"})
         j = r.json
         self.assertEqual((r.status_code, j["code"]), (400, "bot_check"))
         self.assertIn("anti-bot", j["error"])
         self.assertIn("Cookies", j["hint"])
         self.assertIn("not a bot", j["detail"])
         self.assertTrue(j["can_manage_cookies"])
-        self.upload(c)  # setelah cookies ada, saran berubah
-        self.assertIn("kedaluwarsa", c.post("/api/info", json={"url": "https://youtu.be/abcdefghijk"}).json["hint"])
+        self.upload(admin)  # setelah cookies ada, saran berubah
+        self.assertIn("kedaluwarsa", admin.post_json("/api/info", {"url": "https://youtu.be/abcdefghijk"}).json["hint"])
 
-    def test_job_error_is_translated(self):
-        app, c = self.app()
-        app.clip_auto = mock.Mock(side_effect=Exception(USER_ERROR))
-        jid = c.post("/api/clip", json={"url": "https://youtu.be/abcdefghijk", "start": "0:10", "end": "0:20"}).json["job_id"]
-        for _ in range(100):
-            j = c.get(f"/api/job/{jid}").json
-            if j["status"] == "error":
-                break
-            time.sleep(0.05)
+    def test_job_error_is_translated_for_admin(self):
+        self.app.clip_auto = mock.Mock(side_effect=Exception(USER_ERROR))
+        admin = self.admin_client()
+        j, _ = self.run_job(admin)
         self.assertEqual((j["status"], j["error_code"]), ("error", "bot_check"))
         self.assertIn("anti-bot", j["error"])
         self.assertTrue(j["hint"] and j["detail"])
 
     def test_validation_errors_still_plain(self):
-        app, c = self.app()
-        r = c.post("/api/info", json={"url": "ftp://x"})
+        c = self.client()
+        r = c.post_json("/api/info", {"url": "ftp://x"})
         self.assertEqual((r.status_code, r.json["code"]), (400, "other"))
         self.assertIn("http", r.json["error"])
 

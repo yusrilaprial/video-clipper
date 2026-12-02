@@ -1,0 +1,28 @@
+{% extends "auth_base.html" %}
+{% from "_auth_macros.html" import field, pwfield, submit with context %}
+{% block title %}Daftar{% endblock %}
+{% block subtitle %}Buat akun untuk menyimpan hasil klip Anda{% endblock %}
+{% block form %}
+<form method="post" action="{{ url_for('register') }}" class="authform" autocomplete="on" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="hp" aria-hidden="true"><label>Situs web <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+  {{ field('username', 'Nama pengguna', 'user', username, '3-32 karakter: huruf, angka, . _ -', 'username', autofocus=True) }}
+  {{ pwfield('password', 'Kata sandi', 'Minimal ' ~ min_len ~ ' karakter', 'new-password', minlen=min_len, caps=True) }}
+  <div class="meter" id="meter" aria-hidden="true"><i></i></div>
+  <div class="rules"><span id="r1">Minimal {{ min_len }} karakter</span><span id="r2">Campuran huruf, angka, atau simbol</span></div>
+  <div style="height:14px"></div>
+  {{ pwfield('password2', 'Ulangi kata sandi', 'Ketik ulang kata sandi', 'new-password') }}
+  <div class="match" id="match" aria-live="polite"></div>
+  {% if invite %}{{ field('invite', 'Kode undangan', 'key', '', 'Masukkan kode undangan', 'off') }}{% endif %}
+  <div style="height:6px"></div>
+  {{ submit('Buat akun') }}
+</form>
+{% endblock %}
+{% block foot %}
+<p class="alt">Sudah punya akun? <a href="{{ url_for('login') }}{{ '?next=' ~ (next|urlencode) if next != '/' }}">Masuk</a>{% if guest_ok %}<span class="sep">·</span><a href="/">Lanjut sebagai tamu</a>{% endif %}</p>
+<p class="fine">
+  {% if registration == 'approval' %}Akun baru perlu disetujui admin sebelum bisa dipakai.<br>{% endif %}
+  Hasil render akun Anda disimpan {{ (ret_user_h / 24)|round(1)|string|replace('.0','') }} hari dan hanya bisa diakses oleh Anda. Tidak ada email yang diminta.
+</p>
+{% endblock %}
