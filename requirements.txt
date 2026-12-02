@@ -1,2 +1,2 @@
-yt-dlp>=2025.1.1
+yt-dlp[default]>=2025.1.1
 flask>=3.0
